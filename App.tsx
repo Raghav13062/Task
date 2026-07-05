@@ -1,45 +1,56 @@
-/**
- * Sample React Native App
- * https://github.com/facebook/react-native
- *
- * @format
- */
+import 'react-native-gesture-handler';
+import React, { useEffect } from 'react';
+import { StatusBar, StyleSheet, View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { Provider as StoreProvider } from 'react-redux';
+import { store } from '@/store';
+import { useAppDispatch } from '@/store/hooks';
+import { restoreShop } from '@/store/slices/shop';
+import { startNetworkMonitor } from '@/services/network/monitor';
+import { runSync } from '@/services/sync/engine';
+import { AppErrorBoundary, AppNetworkBanner, AppToast } from '@/components';
+import { ThemeProvider, useTheme } from '@/theme';
+import RootNavigator from '@/navigation/RootNavigator';
 
-import { NewAppScreen } from '@react-native/new-app-screen';
-import { StatusBar, StyleSheet, useColorScheme, View } from 'react-native';
-import {
-  SafeAreaProvider,
-  useSafeAreaInsets,
-} from 'react-native-safe-area-context';
+const ThemedStatusBar: React.FC = () => {
+  const { scheme, colors } = useTheme();
+  return <StatusBar barStyle={scheme === 'dark' ? 'light-content' : 'dark-content'} backgroundColor={colors.bg} />;
+};
 
-function App() {
-  const isDarkMode = useColorScheme() === 'dark';
+ const Bootstrap: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const dispatch = useAppDispatch();
+  useEffect(() => {
+    dispatch(restoreShop());
+    const unsubscribe = startNetworkMonitor(dispatch, () => runSync(dispatch));
+    return unsubscribe;
+  }, [dispatch]);
+  return <>{children}</>;
+};
 
+const App: React.FC = () => {
   return (
-    <SafeAreaProvider>
-      <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
-      <AppContent />
-    </SafeAreaProvider>
+    <StoreProvider store={store}>
+      <SafeAreaProvider>
+        <ThemeProvider>
+          <ThemedStatusBar />
+          <AppErrorBoundary>
+            <Bootstrap>
+              <View style={styles.fill}>
+                <AppNetworkBanner />
+                <View style={styles.fill}>
+                  <RootNavigator />
+                </View>
+              </View>
+             </Bootstrap>
+          </AppErrorBoundary>
+        </ThemeProvider>
+      </SafeAreaProvider>
+    </StoreProvider>
   );
-}
-
-function AppContent() {
-  const safeAreaInsets = useSafeAreaInsets();
-
-  return (
-    <View style={styles.container}>
-      <NewAppScreen
-        templateFileName="App.tsx"
-        safeAreaInsets={safeAreaInsets}
-      />
-    </View>
-  );
-}
+};
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
+  fill: { flex: 1 },
 });
 
 export default App;
